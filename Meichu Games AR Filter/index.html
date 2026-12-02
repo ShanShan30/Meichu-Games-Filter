@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>梅竹賽 AR 拍立得自拍機</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+    :root {
+      --border-grad: linear-gradient(135deg, #9333ea 0%, #3b82f6 100%);
+      --banner-grad: linear-gradient(180deg, rgba(67, 16, 114, 0.96) 0%, rgba(29, 78, 216, 0.78) 78%, rgba(29, 78, 216, 0) 100%);
+      --wash-grad: radial-gradient(circle at 50% 45%, transparent 48%, rgba(126, 34, 206, 0.3) 85%, rgba(37, 99, 235, 0.45) 100%);
+    }
+
+    html, body {
+      width: 100%; height: 100%; background: #000; color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", sans-serif;
+      overflow: hidden; position: fixed; inset: 0;
+    }
+
+    #app-wrapper {
+      position: relative; width: 100vw; height: 100dvh;
+      overflow: hidden; background: #09090b;
+    }
+
+    #frame-border {
+      position: absolute; inset: 0; pointer-events: none; z-index: 14;
+      border: clamp(6px, 1.8vw, 12px) solid transparent;
+      background: var(--border-grad) border-box;
+      -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor; mask-composite: exclude;
+    }
+
+    #color-wash {
+      position: absolute; inset: 0; pointer-events: none; z-index: 6;
+      background: var(--wash-grad); mix-blend-mode: screen;
+      transition: background 0.35s ease;
+    }
+
+    video {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; z-index: 1; transform: scaleX(-1);
+    }
+    video.rear-camera { transform: scaleX(1); }
+
+    #camera-prompt {
+      display: none; position: absolute; inset: 0; z-index: 25;
+      background: rgba(9, 9, 11, 0.9); backdrop-filter: blur(8px);
+      flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 28px;
+    }
+    #camera-prompt h3 { font-size: 19px; margin-bottom: 10px; color: #fff; }
+    #camera-prompt p { font-size: 13px; color: #d1d5db; line-height: 1.6; margin-bottom: 18px; max-width: 320px; }
+    .prompt-btn {
+      padding: 13px 26px; border-radius: 999px; border: none;
+      background: linear-gradient(90deg, #9333ea, #2563eb);
+      color: #fff; font-size: 15px; font-weight: 800; cursor: pointer;
+      box-shadow: 0 4px 18px rgba(147, 51, 234, 0.5);
+    }
+
+    /* 頂部橫幅 */
+    .top-banner {
+      position: absolute; top: 0; left: 0; right: 0;
+      padding: calc(env(safe-area-inset-top, 10px) + 8px) 14px 30px 14px;
+      background: var(--banner-grad);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 15; pointer-events: none; transition: background 0.35s ease;
+    }
+
+    .bunting {
+      position: absolute; top: calc(env(safe-area-inset-top, 8px) + 6px); left: 14px;
+      display: flex; gap: 4px;
+    }
+    .flag { width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent; }
+    .flag.purple { border-top: 14px solid #c084fc; }
+    .flag.blue { border-top: 14px solid #60a5fa; }
+    .flag.gold { border-top: 14px solid #fde047; }
+
+    .title-text {
+      font-size: clamp(22px, 5.8vw, 30px); font-weight: 900; letter-spacing: 3px;
+      color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,0.65);
+    }
+    .subtitle-pill {
+      font-size: clamp(10px, 2.6vw, 12px); font-weight: 800; letter-spacing: 1px;
+      padding: 2px 10px; border-radius: 999px;
+      background: rgba(0, 0, 0, 0.42); border: 1px solid rgba(255,255,255,0.35);
+      color: #f3e8ff; margin-top: 2px;
+    }
+
+    /* 大型雙吉祥物大頭貼應援對決條 */
+    .race-widget {
+      width: min(92vw, 430px);
+      margin-top: 8px;
+      background: rgba(10, 10, 18, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      border-radius: 20px;
+      padding: 7px 10px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.55), 0 0 18px rgba(147, 51, 234, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .race-avatar-wrap {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+    }
+    .race-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #18181b;
+      display: block;
+    }
+    .race-avatar.nthu {
+      border: 2.5px solid #d8b4fe;
+      box-shadow: 0 0 12px rgba(192, 132, 252, 0.85);
+    }
+    .race-avatar.nycu {
+      border: 2.5px solid #93c5fd;
+      box-shadow: 0 0 12px rgba(96, 165, 250, 0.85);
+    }
+    .avatar-badge {
+      position: absolute;
+      bottom: -3px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 9px;
+      font-weight: 900;
+      padding: 1px 5px;
+      border-radius: 999px;
+      white-space: nowrap;
+      color: #fff;
+    }
+    .avatar-badge.nthu { background: #7e22ce; border: 1px solid #f3e8ff; }
+    .avatar-badge.nycu { background: #1d4ed8; border: 1px solid #dbeafe; }
+
+    .race-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .race-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 900;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+    }
+    .race-nthu { color: #f3e8ff; }
+    .race-nycu { color: #dbeafe; }
+    .race-mid {
+      font-size: 10px;
+      font-weight: 900;
+      color: #fde047;
+      background: rgba(253, 224, 71, 0.16);
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid rgba(253, 224, 71, 0.45);
+    }
+
+    @keyframes stripeSlide {
+      0% { background-position: 0 0; }
+      100% { background-position: 28px 0; }
+    }
+
+    .race-track {
+      width: 100%;
+      height: 18px;
+      border-radius: 999px;
+      background: #1e3a8a;
+      overflow: hidden;
+      display: flex;
+      position: relative;
+      border: 2px solid rgba(255,255,255,0.45);
+      box-shadow: inset 0 2px 5px rgba(0,0,0,0.6);
+    }
+    .race-fill-nthu {
+      height: 100%;
+      width: 50%;
+      background-color: #9333ea;
+      background-image: linear-gradient(
+        45deg,
+        rgba(255,255,255,0.22) 25%,
+        transparent 25%,
+        transparent 50%,
+        rgba(255,255,255,0.22) 50%,
+        rgba(255,255,255,0.22) 75%,
+        transparent 75%,
+        transparent
+      );
+      background-size: 28px 28px;
+      animation: stripeSlide 0.8s linear infinite;
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .race-fill-nycu {
+      height: 100%;
+      flex: 1;
+      background-color: #2563eb;
+      background-image: linear-gradient(
+        -45deg,
+        rgba(255,255,255,0.22) 25%,
+        transparent 25%,
+        transparent 50%,
+        rgba(255,255,255,0.22) 50%,
+        rgba(255,255,255,0.22) 75%,
+        transparent 75%,
+        transparent
+      );
+      background-size: 28px 28px;
+      animation: stripeSlide 0.8s linear infinite reverse;
+    }
+    .race-spark {
+      position: absolute;
+      top: -2px; bottom: -2px;
+      left: 50%;
+      width: 5px;
+      background: #fde047;
+      box-shadow: 0 0 12px #fde047, 0 0 20px #fff;
+      transform: translateX(-50%);
+      transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .qr-box {
+      position: absolute; top: calc(env(safe-area-inset-top, 8px) + 6px); right: 14px;
+      display: flex; flex-direction: column; align-items: center;
+      background: rgba(0,0,0,0.42); padding: 4px; border-radius: 8px;
+    }
+    .qr-box img { width: clamp(36px, 9.5vw, 46px); height: clamp(36px, 9.5vw, 46px); background: #fff; padding: 2px; border-radius: 4px; }
+    .qr-box span { font-size: 7.5px; font-weight: 700; color: #fff; margin-top: 2px; }
+
+    #confetti-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 12; }
+
+    /* ==========================================
+       超大互動動態吉祥物畫布
+    ========================================== */
+    #mascots-canvas {
+      position: absolute;
+      bottom: calc(env(safe-area-inset-bottom, 12px) + 124px);
+      left: 50%;
+      transform: translate(-50%, 0px) scale(1);
+      width: min(158vw, 840px);
+      height: auto;
+      cursor: grab;
+      touch-action: none;
+      z-index: 10;
+      filter: drop-shadow(0 12px 24px rgba(0,0,0,0.75));
+    }
+    #mascots-canvas:active { cursor: grabbing; }
+
+    #flash-overlay {
+      position: absolute; inset: 0; background: #fff; opacity: 0;
+      pointer-events: none; z-index: 30; transition: opacity 0.25s ease-out;
+    }
+
+    #score-toast {
+      position: absolute;
+      top: 40%; left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      padding: 10px 22px;
+      border-radius: 999px;
+      background: rgba(15, 15, 25, 0.88);
+      border: 2px solid #fde047;
+      box-shadow: 0 0 20px rgba(253, 224, 71, 0.65);
+      color: #fde047;
+      font-size: 18px;
+      font-weight: 900;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 28;
+      transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #score-toast.show {
+      opacity: 1;
+      transform: translate(-50%, -100%) scale(1.1);
+    }
+
+    .floating-controls {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      padding: 28px 16px calc(env(safe-area-inset-bottom, 12px) + 12px) 16px;
+      background: linear-gradient(0deg, rgba(0,0,0,0.86) 0%, rgba(0,0,0,0.45) 65%, rgba(0,0,0,0) 100%);
+      display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 20;
+    }
+
+    .mode-selector { display: flex; gap: 8px; justify-content: center; width: 100%; max-width: 440px; }
+    .mode-btn {
+      flex: 1; padding: 8px 10px; border-radius: 999px;
+      border: 1.5px solid rgba(255,255,255,0.28); background: rgba(15, 15, 20, 0.65);
+      backdrop-filter: blur(8px); color: #e5e7eb;
+      font-size: clamp(11px, 3.2vw, 13px); font-weight: 800;
+      cursor: pointer; transition: all 0.2s ease;
+      display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
+    }
+    .mode-btn.active[data-mode="both"] { background: linear-gradient(90deg, #7e22ce, #2563eb); border-color: #f3e8ff; color: #fff; box-shadow: 0 0 16px rgba(147, 51, 234, 0.75); transform: scale(1.03); }
+    .mode-btn.active[data-mode="nthu"] { background: linear-gradient(90deg, #581c87, #9333ea); border-color: #f3e8ff; color: #fff; box-shadow: 0 0 16px rgba(168, 85, 247, 0.85); transform: scale(1.03); }
+    .mode-btn.active[data-mode="nycu"] { background: linear-gradient(90deg, #1d4ed8, #0284c7); border-color: #dbeafe; color: #fff; box-shadow: 0 0 16px rgba(59, 130, 246, 0.85); transform: scale(1.03); }
+
+    .main-bar { width: 100%; max-width: 440px; display: flex; align-items: center; justify-content: space-between; }
+    .icon-btn {
+      width: 46px; height: 46px; border-radius: 14px;
+      background: rgba(255,255,255,0.16); backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255,255,255,0.32);
+      display: flex; justify-content: center; align-items: center;
+      color: #fff; cursor: pointer; overflow: hidden;
+    }
+    #last-photo-thumb { width: 100%; height: 100%; object-fit: cover; display: none; }
+
+    #shutter-btn {
+      width: 74px; height: 74px; border-radius: 50%; background: #fff;
+      border: 4px solid rgba(0,0,0,0.4); box-shadow: 0 0 0 4px #fff, 0 4px 18px rgba(0,0,0,0.55);
+      cursor: pointer; transition: transform 0.1s;
+    }
+    #shutter-btn:active { transform: scale(0.9); }
+
+    .gesture-hint { font-size: 11px; color: rgba(255,255,255,0.85); text-shadow: 0 1px 4px rgba(0,0,0,0.85); }
+
+    #preview-modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.95);
+      flex-direction: column; align-items: center; justify-content: center; z-index: 50; padding: 20px;
+    }
+    #preview-img { max-width: 92vw; max-height: 72dvh; border-radius: 16px; box-shadow: 0 8px 32px rgba(126, 34, 206, 0.55); margin-bottom: 14px; }
+    .modal-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .m-btn {
+      padding: 12px 20px; border-radius: 999px; border: none;
+      font-size: 14px; font-weight: bold; cursor: pointer; text-decoration: none;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .btn-retake { background: #374151; color: #fff; }
+    .btn-save { background: linear-gradient(90deg, #7e22ce, #2563eb); color: #fff; }
+    .btn-share { background: #10b981; color: #fff; }
+  </style>
+</head>
+<body>
+
+<div id="app-wrapper">
+  <div id="frame-border"></div>
+  <div id="color-wash"></div>
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="top-banner">
+    <div class="bunting">
+      <div class="flag purple"></div>
+      <div class="flag blue"></div>
+      <div class="flag gold"></div>
+      <div class="flag purple"></div>
+    </div>
+    <div class="title-text" id="frame-title">梅竹賽</div>
+    <div class="subtitle-pill" id="frame-subtitle">NTHU × NYCU 雙雄應援</div>
+
+    <!-- 從 0 開始計算的即時線上應援對決條 -->
+    <div class="race-widget">
+      <div class="race-avatar-wrap">
+        <img id="avatar-nthu" class="race-avatar nthu" alt="清大熊貓頭像" />
+        <span class="avatar-badge nthu">NTHU</span>
+      </div>
+
+      <div class="race-center">
+        <div class="race-labels">
+          <span class="race-nthu" id="nthu-count-label">清大 0</span>
+          <span class="race-mid">⚡ 應援大對決</span>
+          <span class="race-nycu" id="nycu-count-label">交大 0</span>
+        </div>
+        <div class="race-track">
+          <div class="race-fill-nthu" id="race-fill-nthu"></div>
+          <div class="race-fill-nycu"></div>
+          <div class="race-spark" id="race-spark"></div>
+        </div>
+      </div>
+
+      <div class="race-avatar-wrap">
+        <img id="avatar-nycu" class="race-avatar nycu" alt="交大狐狸頭像" />
+        <span class="avatar-badge nycu">NYCU</span>
+      </div>
+    </div>
+
+    <div class="qr-box">
+      <img id="qr-img" alt="QR Code" />
+      <span>Scan to play!</span>
+    </div>
+  </div>
+
+  <div id="score-toast">+1 應援值！</div>
+
+  <div id="camera-prompt">
+    <h3 id="prompt-title">📷 點擊開啟 AR 自拍相機</h3>
+    <p id="prompt-desc">請點擊下方按鈕並按下「允許」使用相機（若使用 LINE 或 IG 掃碼開啟，請改用 Safari 或 Chrome 開啟網頁）。</p>
+    <button class="prompt-btn" onclick="startCamera(currentFacingMode)">開啟相機</button>
+  </div>
+
+  <video id="video" autoplay playsinline muted></video>
+  <canvas id="mascots-canvas"></canvas>
+  <div id="flash-overlay"></div>
+
+  <div class="floating-controls">
+    <div class="mode-selector">
+      <button class="mode-btn active" data-mode="both" onclick="setFilterMode('both')">⚔️ 雙校同框</button>
+      <button class="mode-btn" data-mode="nthu" onclick="setFilterMode('nthu')">🐼 清大必勝</button>
+      <button class="mode-btn" data-mode="nycu" onclick="setFilterMode('nycu')">🦊 陽明交大</button>
+    </div>
+
+    <div class="main-bar">
+      <div class="icon-btn" onclick="openLastPhoto()" title="檢視上一張照片">
+        <img id="last-photo-thumb" alt="縮圖" />
+        <svg id="gallery-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="3" ry="3"></rect>
+          <circle cx="8.5" cy="8.5" r="1.5"></circle>
+          <polyline points="21 15 16 10 5 21"></polyline>
+        </svg>
+      </div>
+
+      <button id="shutter-btn" aria-label="拍照"></button>
+
+      <div class="icon-btn" onclick="switchCamera()" title="切換前後鏡頭">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+          <path d="M9 13a3 3 0 1 0 6 0 3 3 0 0 0-6 0"></path>
+        </svg>
+      </div>
+    </div>
+
+    <div class="gesture-hint">點擊吉祥物互動跳躍 · 拖曳或雙指縮放位置</div>
+  </div>
+</div>
+
+<div id="preview-modal">
+  <img id="preview-img" alt="合照預覽" />
+  <p style="font-size: 13px; color: #d1d5db; margin-bottom: 12px;">長按圖片即可儲存，或點擊下方直接分享應援！</p>
+  <div class="modal-actions">
+    <button class="m-btn btn-retake" onclick="closePreview()">重拍</button>
+    <a id="download-link" class="m-btn btn-save" download="meichu-ar-selfie.png">下載照片</a>
+    <button class="m-btn btn-share" onclick="nativeShare()">分享到 IG / FB</button>
+  </div>
+</div>
+
+<canvas id="export-canvas" style="display:none;"></canvas>
+
+<script>
+  const appWrapper = document.getElementById('app-wrapper');
+  const video = document.getElementById('video');
+  const mascotCanvas = document.getElementById('mascots-canvas');
+  const mCtx = mascotCanvas.getContext('2d');
+  const shutterBtn = document.getElementById('shutter-btn');
+  const previewModal = document.getElementById('preview-modal');
+  const previewImg = document.getElementById('preview-img');
+  const downloadLink = document.getElementById('download-link');
+  const exportCanvas = document.getElementById('export-canvas');
+  const qrImg = document.getElementById('qr-img');
+  const flashOverlay = document.getElementById('flash-overlay');
+  const cameraPrompt = document.getElementById('camera-prompt');
+  const avatarNthu = document.getElementById('avatar-nthu');
+  const avatarNycu = document.getElementById('avatar-nycu');
+
+  let currentFacingMode = 'user';
+  let currentStream = null;
+  let lastDataUrl = null;
+  let activeMode = 'both';
+
+  // ==========================================
+  // 1. 應援戰況條 (從 0 開始計算，並永久同步至雲端計數器)
+  // ==========================================
+  const COUNTER_NS = 'meichu-ar-battle-live-v1';
+  let raceScores = {
+    nthu: parseInt(localStorage.getItem('meichu_v1_nthu') || '0', 10),
+    nycu: parseInt(localStorage.getItem('meichu_v1_nycu') || '0', 10)
+  };
+
+  function updateRaceUI() {
+    const sum = raceScores.nthu + raceScores.nycu;
+    const nthuPct = sum === 0
+      ? 50
+      : Math.min(92, Math.max(8, (raceScores.nthu / sum) * 100));
+    document.getElementById('nthu-count-label').textContent = `清大 ${raceScores.nthu}`;
+    document.getElementById('nycu-count-label').textContent = `交大 ${raceScores.nycu}`;
+    document.getElementById('race-fill-nthu').style.width = `${nthuPct}%`;
+    document.getElementById('race-spark').style.left = `${nthuPct}%`;
+  }
+
+  async function syncRemoteScores() {
+    try {
+      const [r1, r2] = await Promise.all([
+        fetch(`https://api.counterapi.dev/v1/${COUNTER_NS}/nthu`),
+        fetch(`https://api.counterapi.dev/v1/${COUNTER_NS}/nycu`)
+      ]);
+      if (r1.ok) {
+        const d1 = await r1.json();
+        if (typeof d1.count === 'number') raceScores.nthu = Math.max(raceScores.nthu, d1.count);
+      }
+      if (r2.ok) {
+        const d2 = await r2.json();
+        if (typeof d2.count === 'number') raceScores.nycu = Math.max(raceScores.nycu, d2.count);
+      }
+      localStorage.setItem('meichu_v1_nthu', raceScores.nthu);
+      localStorage.setItem('meichu_v1_nycu', raceScores.nycu);
+      updateRaceUI();
+    } catch (e) {}
+  }
+
+  // 每 5 秒自動從伺服器同步最新戰況，多人同時拍照也會即時更新進度條！
+  setInterval(syncRemoteScores, 5000);
+
+  // ==========================================
+  // 2. 超狂熱高速動感吉祥物動畫引擎 (高速揮旗、狂搖彩球、興奮彈跳)
+  // ==========================================
+  const animState = {
+    pandaBlink: 0,      // 0 = 睜開, 1 = 閉眼, 2 = 開心笑眼 (> <)
+    foxBlink: 0,
+    nextPandaBlink: performance.now() + 1400,
+    nextFoxBlink: performance.now() + 2100,
+    jumpTimer: 0,
+    sparkleBurst: []
+  };
+
+  function triggerMascotExcitement() {
+    animState.jumpTimer = 1.0;
+    animState.pandaBlink = 2;
+    animState.foxBlink = 2;
+    for (let i = 0; i < 24; i++) {
+      const angle = (Math.PI * 2 * i) / 24;
+      animState.sparkleBurst.push({
+        x: mascotCanvas.width * 0.5,
+        y: mascotCanvas.height * 0.45,
+        vx: Math.cos(angle) * (5 + Math.random() * 6),
+        vy: Math.sin(angle) * (5 + Math.random() * 6) - 3,
+        life: 1.0,
+        color: i % 2 === 0 ? '#fde047' : (i % 4 === 1 ? '#e879f9' : '#60a5fa')
+      });
+    }
+  }
+
+  function drawStar(ctx, x, y, r, color, rot = 0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      ctx.lineTo(Math.cos(a + Math.PI / 4) * (r * 0.32), Math.sin(a + Math.PI / 4) * (r * 0.32));
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPomPom(ctx, x, y, r, mainColor, lightColor, time) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(time * 16) * 0.45);
+    const pulse = 1 + Math.sin(time * 14) * 0.14;
+    ctx.scale(pulse, pulse);
+    const aura = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.55);
+    aura.addColorStop(0, mainColor);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = lightColor;
+    ctx.lineWidth = 4.8;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      ctx.beginPath();
+      ctx.moveTo(-Math.cos(a) * r, -Math.sin(a) * r);
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 繪製超狂熱清大熊貓
+  function drawAnimatedPanda(ctx, cx, cy, time, blinkState, jumpOffset) {
+    ctx.save();
+    // 持續高速彈跳律動 (Ecstatic bounce)
+    const ecstaticBounce = Math.abs(Math.sin(time * 8.5)) * 12;
+    const bodySway = Math.sin(time * 8.5) * 0.05;
+    ctx.translate(cx, cy - ecstaticBounce - jumpOffset);
+    ctx.rotate(bodySway);
+
+    const headTilt = Math.sin(time * 8.5 + 0.4) * 0.11;
+    const flagWave = Math.sin(time * 11.0) * 0.28;
+    const armWave = Math.sin(time * 13.0) * 0.36;
+
+    // 1. 閃耀紫色應援光環
+    const auraRadius = 165 + Math.sin(time * 10) * 14;
+    const aura = ctx.createRadialGradient(0, 10, 20, 0, 10, auraRadius);
+    aura.addColorStop(0, 'rgba(216, 180, 254, 0.92)');
+    aura.addColorStop(0.55, 'rgba(147, 51, 234, 0.42)');
+    aura.addColorStop(1, 'rgba(88, 28, 135, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath(); ctx.arc(0, 10, auraRadius, 0, Math.PI * 2); ctx.fill();
+
+    // 2. 左手高速狂搖紫色彩球
+    ctx.save();
+    ctx.translate(-68, 42);
+    ctx.rotate(armWave - 0.15);
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 28;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-48, -38, -38, -94); ctx.stroke();
+    ctx.fillStyle = '#9333ea'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(-52, -82, 28, 11, 5); ctx.fill(); ctx.stroke();
+    drawPomPom(ctx, -40, -114, 32, 'rgba(192,132,252,0.85)', '#f3e8ff', time);
+    ctx.restore();
+
+    // 3. 右手高速揮舞 NTHU 大旗
+    ctx.save();
+    ctx.translate(68, 42);
+    ctx.rotate(flagWave + 0.1);
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 28;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(40, -34, 30, -86); ctx.stroke();
+    ctx.fillStyle = '#9333ea'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(16, -75, 28, 11, 5); ctx.fill(); ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(30, -56); ctx.lineTo(30, -172); ctx.stroke();
+    const flutter = Math.sin(time * 16) * 10;
+    ctx.fillStyle = '#7e22ce'; ctx.strokeStyle = '#f3e8ff'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(30, -170);
+    ctx.quadraticCurveTo(78, -165 + flutter, 122, -144 + flutter);
+    ctx.lineTo(30, -114);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '900 16px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('NTHU', 66, -137 + flutter * 0.5);
+    ctx.restore();
+
+    // 4. 應援球衣身體
+    ctx.save();
+    const jerseyGrad = ctx.createLinearGradient(0, 30, 0, 155);
+    jerseyGrad.addColorStop(0, '#f3e8ff'); jerseyGrad.addColorStop(1, '#d8b4fe');
+    ctx.fillStyle = jerseyGrad; ctx.strokeStyle = '#7e22ce'; ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(-72, 155); ctx.lineTo(-62, 35);
+    ctx.quadraticCurveTo(0, 20, 62, 35); ctx.lineTo(72, 155);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    ctx.strokeStyle = '#7e22ce'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-28, 32); ctx.lineTo(0, 56); ctx.lineTo(28, 32); ctx.stroke();
+    ctx.fillStyle = '#581c87'; ctx.font = '900 25px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('清華', 0, 92);
+    ctx.fillStyle = '#7e22ce'; ctx.font = '900 11px sans-serif';
+    ctx.fillText('PANDA POWER', 0, 114);
+    ctx.restore();
+
+    // 5. 興奮搖擺熊貓頭 + 眨眼表情
+    ctx.save();
+    ctx.translate(0, -36);
+    ctx.rotate(headTilt);
+
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath(); ctx.arc(-62, -56, 27, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(62, -56, 27, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#e4e4e7'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(0, 0, 76, 62, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#7e22ce'; ctx.strokeStyle = '#f3e8ff'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-72, -30); ctx.quadraticCurveTo(0, -48, 72, -30);
+    ctx.lineTo(68, -14); ctx.quadraticCurveTo(0, -32, -68, -14);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fde047'; ctx.font = '900 11.5px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('★ 清華必勝 ★', 0, -23);
+
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath(); ctx.ellipse(-32, 4, 20, 17, -0.28, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(32, 4, 20, 17, 0.28, 0, Math.PI * 2); ctx.fill();
+
+    if (blinkState === 2) {
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-40, -2); ctx.lineTo(-26, 4); ctx.lineTo(-40, 10); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(40, -2); ctx.lineTo(26, 4); ctx.lineTo(40, 10); ctx.stroke();
+    } else if (blinkState === 1) {
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(-32, 4, 11, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(32, 4, 11, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(-29, 1, 7.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-35, 8, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(29, 1, 7.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(35, 8, 3, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = 'rgba(244, 114, 182, 0.62)';
+    ctx.beginPath(); ctx.ellipse(-54, 22, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(54, 22, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath(); ctx.ellipse(0, 20, 9, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#18181b'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-16, 32); ctx.quadraticCurveTo(-8, 42, 0, 31); ctx.quadraticCurveTo(8, 42, 16, 32);
+    ctx.stroke();
+
+    ctx.restore();
+
+    drawStar(ctx, -122, -98, 15 + Math.sin(time * 11) * 4, '#fde047', time * 2);
+    drawStar(ctx, 118, -124, 12 + Math.cos(time * 12) * 3.5, '#e9d5ff', -time * 2);
+    ctx.restore();
+  }
+
+  // 繪製超狂熱交大狐狸
+  function drawAnimatedFox(ctx, cx, cy, time, blinkState, jumpOffset) {
+    ctx.save();
+    const ecstaticBounce = Math.abs(Math.sin(time * 8.5 + 1.1)) * 12;
+    const bodySway = Math.sin(time * 8.5 + 1.1) * 0.05;
+    ctx.translate(cx, cy - ecstaticBounce - jumpOffset);
+    ctx.rotate(bodySway);
+
+    const headTilt = Math.sin(time * 8.5 + 1.6) * 0.11;
+    const flagWave = Math.sin(time * 11.0 + 0.8) * 0.28;
+    const armWave = Math.sin(time * 13.0 + 0.8) * 0.36;
+    const tailWag = Math.sin(time * 14.0) * 0.35;
+
+    // 1. 閃耀藍色應援光環
+    const auraRadius = 165 + Math.cos(time * 10) * 14;
+    const aura = ctx.createRadialGradient(0, 10, 20, 0, 10, auraRadius);
+    aura.addColorStop(0, 'rgba(147, 197, 253, 0.92)');
+    aura.addColorStop(0.55, 'rgba(37, 99, 235, 0.42)');
+    aura.addColorStop(1, 'rgba(30, 58, 138, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath(); ctx.arc(0, 10, auraRadius, 0, Math.PI * 2); ctx.fill();
+
+    // 2. 高速狂搖大狐狸尾巴
+    ctx.save();
+    ctx.translate(45, 105);
+    ctx.rotate(tailWag);
+    ctx.fillStyle = '#eab308'; ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(95, -10, 90, -82);
+    ctx.quadraticCurveTo(85, -120, 44, -90);
+    ctx.quadraticCurveTo(22, -70, 0, -25);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.moveTo(90, -82); ctx.quadraticCurveTo(85, -120, 44, -90); ctx.quadraticCurveTo(64, -76, 78, -64);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    // 3. 左手高速揮舞 NYCU 大旗
+    ctx.save();
+    ctx.translate(-68, 42);
+    ctx.rotate(-flagWave - 0.1);
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 27;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-40, -34, -30, -86); ctx.stroke();
+    ctx.fillStyle = '#2563eb'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(-44, -75, 28, 11, 5); ctx.fill(); ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(-30, -56); ctx.lineTo(-30, -172); ctx.stroke();
+    const flutter = Math.sin(time * 16 + 1) * 10;
+    ctx.fillStyle = '#1d4ed8'; ctx.strokeStyle = '#dbeafe'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-30, -170);
+    ctx.quadraticCurveTo(-78, -165 + flutter, -122, -144 + flutter);
+    ctx.lineTo(-30, -114);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '900 16px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('NYCU', -66, -137 + flutter * 0.5);
+    ctx.restore();
+
+    // 4. 右手高速狂搖藍色彩球
+    ctx.save();
+    ctx.translate(68, 42);
+    ctx.rotate(-armWave + 0.15);
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 27;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(48, -38, 38, -94); ctx.stroke();
+    ctx.fillStyle = '#2563eb'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(24, -82, 28, 11, 5); ctx.fill(); ctx.stroke();
+    drawPomPom(ctx, 40, -114, 32, 'rgba(96,165,250,0.85)', '#dbeafe', time + 1);
+    ctx.restore();
+
+    // 5. 交大應援球衣
+    ctx.save();
+    const jerseyGrad = ctx.createLinearGradient(0, 30, 0, 155);
+    jerseyGrad.addColorStop(0, '#3b82f6'); jerseyGrad.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = jerseyGrad; ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(-70, 155); ctx.lineTo(-60, 35);
+    ctx.quadraticCurveTo(0, 20, 60, 35); ctx.lineTo(70, 155);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-28, 32); ctx.lineTo(0, 56); ctx.lineTo(28, 32); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.font = '900 25px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('NYCU', 0, 90);
+    ctx.fillStyle = '#93c5fd'; ctx.font = '900 11px sans-serif';
+    ctx.fillText('FOX SPIRIT', 0, 112);
+    ctx.restore();
+
+    // 6. 興奮搖擺狐狸頭 + 眨眼表情
+    ctx.save();
+    ctx.translate(0, -36);
+    ctx.rotate(headTilt);
+
+    ctx.fillStyle = '#eab308'; ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(-70, -24); ctx.lineTo(-86, -90); ctx.lineTo(-30, -50); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(70, -24); ctx.lineTo(86, -90); ctx.lineTo(30, -50); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath(); ctx.moveTo(-66, -32); ctx.lineTo(-76, -76); ctx.lineTo(-40, -48); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(66, -32); ctx.lineTo(76, -76); ctx.lineTo(40, -48); ctx.closePath(); ctx.fill();
+
+    const furGrad = ctx.createLinearGradient(0, -60, 0, 55);
+    furGrad.addColorStop(0, '#fde047'); furGrad.addColorStop(1, '#eab308');
+    ctx.fillStyle = furGrad;
+    ctx.beginPath();
+    ctx.moveTo(-76, 0);
+    ctx.quadraticCurveTo(-64, -58, 0, -58);
+    ctx.quadraticCurveTo(64, -58, 76, 0);
+    ctx.quadraticCurveTo(84, 32, 0, 56);
+    ctx.quadraticCurveTo(-84, 32, -76, 0);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.moveTo(-75, 4);
+    ctx.quadraticCurveTo(-38, 12, 0, 34);
+    ctx.quadraticCurveTo(38, 12, 75, 4);
+    ctx.quadraticCurveTo(76, 34, 0, 56);
+    ctx.quadraticCurveTo(-76, 34, -75, 4);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-70, -36); ctx.quadraticCurveTo(0, -52, 70, -36);
+    ctx.lineTo(67, -20); ctx.quadraticCurveTo(0, -36, -67, -20);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.font = '900 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('★ 梅竹必勝 ★', 0, -29);
+
+    if (blinkState === 2) {
+      ctx.strokeStyle = '#422006'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-38, -10); ctx.lineTo(-24, -4); ctx.lineTo(-38, 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(38, -10); ctx.lineTo(24, -4); ctx.lineTo(38, 2); ctx.stroke();
+    } else if (blinkState === 1) {
+      ctx.strokeStyle = '#422006'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(-30, -4, 10, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(30, -4, 10, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#422006';
+      ctx.beginPath(); ctx.ellipse(-30, -4, 11, 14, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(30, -4, 11, 14, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(-27, -8, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-33, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(33, -8, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(27, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.6)';
+    ctx.beginPath(); ctx.ellipse(-54, 14, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(54, 14, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath(); ctx.ellipse(0, 20, 10, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-16, 32); ctx.quadraticCurveTo(0, 44, 16, 32); ctx.stroke();
+
+    ctx.restore();
+
+    drawStar(ctx, 122, -98, 15 + Math.cos(time * 11) * 4, '#fde047', -time * 2);
+    drawStar(ctx, -118, -124, 12 + Math.sin(time * 12) * 3.5, '#bae6fd', time * 2);
+    ctx.restore();
+  }
+
+  // 生成戰況條大頭貼縮圖
+  function buildAvatarDataUrls() {
+    const c1 = document.createElement('canvas'); c1.width = 140; c1.height = 140;
+    const x1 = c1.getContext('2d'); x1.fillStyle = '#581c87'; x1.fillRect(0, 0, 140, 140);
+    x1.save(); x1.translate(70, 96); x1.scale(0.68, 0.68);
+    drawAnimatedPanda(x1, 0, 0, 0.3, 0, 0); x1.restore();
+    avatarNthu.src = c1.toDataURL('image/png');
+
+    const c2 = document.createElement('canvas'); c2.width = 140; c2.height = 140;
+    const x2 = c2.getContext('2d'); x2.fillStyle = '#1e3a8a'; x2.fillRect(0, 0, 140, 140);
+    x2.save(); x2.translate(70, 96); x2.scale(0.68, 0.68);
+    drawAnimatedFox(x2, 0, 0, 0.3, 0, 0); x2.restore();
+    avatarNycu.src = c2.toDataURL('image/png');
+  }
+  buildAvatarDataUrls();
+
+  // 即時動畫主迴圈
+  function renderMascotFrame(now) {
+    const t = now * 0.001;
+
+    if (animState.jumpTimer > 0) {
+      animState.jumpTimer = Math.max(0, animState.jumpTimer - 0.025);
+      if (animState.jumpTimer === 0) {
+        animState.pandaBlink = 0;
+        animState.foxBlink = 0;
+      }
+    } else {
+      if (now > animState.nextPandaBlink) {
+        animState.pandaBlink = 1;
+        if (now > animState.nextPandaBlink + 140) {
+          animState.pandaBlink = 0;
+          animState.nextPandaBlink = now + 1500 + Math.random() * 1800;
+        }
+      }
+      if (now > animState.nextFoxBlink) {
+        animState.foxBlink = 1;
+        if (now > animState.nextFoxBlink + 140) {
+          animState.foxBlink = 0;
+          animState.nextFoxBlink = now + 1600 + Math.random() * 1800;
+        }
+      }
+    }
+
+    const jumpOffset = animState.jumpTimer > 0 ? Math.sin(animState.jumpTimer * Math.PI) * 44 : 0;
+
+    mCtx.clearRect(0, 0, mascotCanvas.width, mascotCanvas.height);
+
+    if (activeMode === 'both') {
+      drawAnimatedPanda(mCtx, 225, 255, t, animState.pandaBlink, jumpOffset);
+      drawAnimatedFox(mCtx, 555, 255, t, animState.foxBlink, jumpOffset);
+    } else if (activeMode === 'nthu') {
+      drawAnimatedPanda(mCtx, 230, 255, t, animState.pandaBlink, jumpOffset);
+    } else {
+      drawAnimatedFox(mCtx, 230, 255, t, animState.foxBlink, jumpOffset);
+    }
+
+    animState.sparkleBurst = animState.sparkleBurst.filter(s => s.life > 0);
+    animState.sparkleBurst.forEach(s => {
+      s.x += s.vx;
+      s.y += s.vy;
+      s.vy += 0.18;
+      s.life -= 0.03;
+      drawStar(mCtx, s.x, s.y, 14 * s.life, s.color, s.life * 8);
+    });
+
+    requestAnimationFrame(renderMascotFrame);
+  }
+
+  async function recordCheerVote(mode) {
+    const toast = document.getElementById('score-toast');
+    if (mode === 'nthu') {
+      raceScores.nthu += 1;
+      toast.textContent = '🐼 清大應援 +1！';
+      fetch(`https://api.counterapi.dev/v1/${COUNTER_NS}/nthu/up`).catch(() => {});
+    } else if (mode === 'nycu') {
+      raceScores.nycu += 1;
+      toast.textContent = '🦊 交大應援 +1！';
+      fetch(`https://api.counterapi.dev/v1/${COUNTER_NS}/nycu/up`).catch(() => {});
+    } else {
+      raceScores.nthu += 1;
+      raceScores.nycu += 1;
+      toast.textContent = '⚔️ 雙校同框 +1！';
+      fetch(`https://api.counterapi.dev/v1/${COUNTER_NS}/nthu/up`).catch(() => {});
+      fetch(`https://api.counterapi.dev/v1/${COUNTER_NS}/nycu/up`).catch(() => {});
+    }
+    localStorage.setItem('meichu_v1_nthu', raceScores.nthu);
+    localStorage.setItem('meichu_v1_nycu', raceScores.nycu);
+    updateRaceUI();
+    triggerMascotExcitement();
+
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 1400);
+  }
+
+  updateRaceUI();
+  syncRemoteScores();
+
+  // ==========================================
+  // 3. 三種濾鏡設定與手勢互動 (放大尺寸版)
+  // ==========================================
+  const FILTER_MODES = {
+    both: {
+      title: '梅竹賽',
+      subtitle: 'NTHU × NYCU 雙雄應援',
+      borderGrad: 'linear-gradient(135deg, #9333ea 0%, #3b82f6 100%)',
+      bannerGrad: 'linear-gradient(180deg, rgba(67, 16, 114, 0.96) 0%, rgba(29, 78, 216, 0.78) 78%, rgba(29, 78, 216, 0) 100%)',
+      washGrad: 'radial-gradient(circle at 50% 45%, transparent 48%, rgba(126, 34, 206, 0.3) 85%, rgba(37, 99, 235, 0.45) 100%)',
+      confettiColors: ['#c084fc', '#60a5fa', '#fde047', '#a855f7', '#38bdf8', '#f472b6'],
+      canvasW: 780, canvasH: 415,
+      defaultWidth: 'min(158vw, 840px)', defaultX: 0, defaultY: 0
+    },
+    nthu: {
+      title: '清華必勝',
+      subtitle: 'NTHU PANDA POWER 💜',
+      borderGrad: 'linear-gradient(135deg, #581c87 0%, #c084fc 50%, #7e22ce 100%)',
+      bannerGrad: 'linear-gradient(180deg, rgba(67, 16, 114, 0.96) 0%, rgba(126, 34, 206, 0.8) 78%, rgba(126, 34, 206, 0) 100%)',
+      washGrad: 'radial-gradient(circle at 50% 45%, transparent 46%, rgba(147, 51, 234, 0.36) 85%, rgba(88, 28, 135, 0.55) 100%)',
+      confettiColors: ['#c084fc', '#a855f7', '#e9d5ff', '#f472b6', '#fde047'],
+      canvasW: 460, canvasH: 415,
+      defaultWidth: 'min(132vw, 660px)', defaultX: 72, defaultY: 0
+    },
+    nycu: {
+      title: '陽明交大',
+      subtitle: 'NYCU FOX SPIRIT 💙',
+      borderGrad: 'linear-gradient(135deg, #1e3a8a 0%, #38bdf8 50%, #2563eb 100%)',
+      bannerGrad: 'linear-gradient(180deg, rgba(23, 37, 84, 0.96) 0%, rgba(37, 99, 235, 0.8) 78%, rgba(37, 99, 235, 0) 100%)',
+      washGrad: 'radial-gradient(circle at 50% 45%, transparent 46%, rgba(59, 130, 246, 0.36) 85%, rgba(29, 78, 216, 0.55) 100%)',
+      confettiColors: ['#60a5fa', '#38bdf8', '#dbeafe', '#fde047', '#818cf8'],
+      canvasW: 460, canvasH: 415,
+      defaultWidth: 'min(132vw, 660px)', defaultX: -72, defaultY: 0
+    }
+  };
+
+  let mascotState = { x: 0, y: 0, scale: 1 };
+  function applyMascotTransform() {
+    mascotCanvas.style.transform = `translate(calc(-50% + ${mascotState.x}px), ${mascotState.y}px) scale(${mascotState.scale})`;
+  }
+
+  function setFilterMode(mode) {
+    activeMode = mode;
+    const cfg = FILTER_MODES[mode];
+    document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.mode === mode));
+    document.documentElement.style.setProperty('--border-grad', cfg.borderGrad);
+    document.documentElement.style.setProperty('--banner-grad', cfg.bannerGrad);
+    document.getElementById('color-wash').style.background = cfg.washGrad;
+    document.getElementById('frame-title').textContent = cfg.title;
+    document.getElementById('frame-subtitle').textContent = cfg.subtitle;
+    particles.forEach((p, i) => { p.color = cfg.confettiColors[i % cfg.confettiColors.length]; });
+
+    mascotCanvas.width = cfg.canvasW;
+    mascotCanvas.height = cfg.canvasH;
+    mascotCanvas.style.width = cfg.defaultWidth;
+    mascotState = { x: cfg.defaultX, y: cfg.defaultY, scale: 1 };
+    applyMascotTransform();
+    triggerMascotExcitement();
+  }
+
+  let isDragging = false, movedDist = 0, startX = 0, startY = 0, initialPinchDist = null, initialScale = 1;
+  mascotCanvas.addEventListener('pointerdown', (e) => {
+    isDragging = true; movedDist = 0;
+    startX = e.clientX - mascotState.x; startY = e.clientY - mascotState.y;
+    mascotCanvas.setPointerCapture(e.pointerId);
+  });
+  mascotCanvas.addEventListener('pointermove', (e) => {
+    if (!isDragging || initialPinchDist !== null) return;
+    const nx = e.clientX - startX, ny = e.clientY - startY;
+    movedDist += Math.hypot(nx - mascotState.x, ny - mascotState.y);
+    mascotState.x = nx; mascotState.y = ny; applyMascotTransform();
+  });
+  mascotCanvas.addEventListener('pointerup', () => {
+    isDragging = false;
+    if (movedDist < 8) triggerMascotExcitement();
+  });
+  mascotCanvas.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      if (initialPinchDist === null) { initialPinchDist = dist; initialScale = mascotState.scale; }
+      else { mascotState.scale = Math.min(2.6, Math.max(0.45, initialScale * (dist / initialPinchDist))); applyMascotTransform(); }
+    }
+  }, { passive: false });
+  mascotCanvas.addEventListener('touchend', () => { initialPinchDist = null; });
+  mascotCanvas.addEventListener('wheel', (e) => {
+    e.preventDefault(); mascotState.scale = Math.min(2.6, Math.max(0.45, mascotState.scale - e.deltaY * 0.001)); applyMascotTransform();
+  }, { passive: false });
+
+  qrImg.crossOrigin = 'anonymous';
+  qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(window.location.href)}`;
+
+  async function startCamera(facingMode = 'user') {
+    cameraPrompt.style.display = 'none';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      cameraPrompt.style.display = 'flex';
+      document.getElementById('prompt-title').textContent = '⚠️ 請改用 Safari 或 Chrome 開啟';
+      document.getElementById('prompt-desc').textContent = 'LINE 或 IG 內建瀏覽器不支援相機功能，請點右上角選單選擇「以預設瀏覽器開啟」！';
+      return;
+    }
+    if (currentStream) currentStream.getTracks().forEach(t => t.stop());
+    try {
+      currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false });
+      video.srcObject = currentStream;
+      video.muted = true;
+      await video.play();
+      video.classList.toggle('rear-camera', facingMode !== 'user');
+    } catch (err) {
+      cameraPrompt.style.display = 'flex';
+    }
+  }
+
+  function switchCamera() {
+    currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
+    startCamera(currentFacingMode);
+  }
+
+  // 飄落彩色紙屑 + 閃亮星芒
+  const confettiCanvas = document.getElementById('confetti-canvas');
+  const cCtx = confettiCanvas.getContext('2d');
+  let particles = [];
+  function resizeConfetti() { confettiCanvas.width = appWrapper.clientWidth; confettiCanvas.height = appWrapper.clientHeight; }
+  window.addEventListener('resize', resizeConfetti);
+  resizeConfetti();
+
+  for (let i = 0; i < 65; i++) {
+    particles.push({
+      x: Math.random() * confettiCanvas.width, y: Math.random() * confettiCanvas.height,
+      w: Math.random() * 9 + 5, h: Math.random() * 6 + 3,
+      isStar: i % 4 === 0,
+      color: FILTER_MODES.both.confettiColors[i % 6],
+      speedY: Math.random() * 2.1 + 0.8, speedX: (Math.random() - 0.5) * 1.4,
+      angle: Math.random() * 360, spin: (Math.random() - 0.5) * 6.5
+    });
+  }
+
+  function drawConfetti() {
+    cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    particles.forEach(p => {
+      p.y += p.speedY; p.x += p.speedX; p.angle += p.spin;
+      if (p.y > confettiCanvas.height) { p.y = -10; p.x = Math.random() * confettiCanvas.width; }
+      cCtx.save(); cCtx.translate(p.x, p.y); cCtx.rotate((p.angle * Math.PI) / 180);
+      cCtx.fillStyle = p.color;
+      if (p.isStar) {
+        cCtx.beginPath();
+        cCtx.moveTo(0, -p.w); cCtx.lineTo(p.w * 0.3, -p.w * 0.3);
+        cCtx.lineTo(p.w, 0); cCtx.lineTo(p.w * 0.3, p.w * 0.3);
+        cCtx.lineTo(0, p.w); cCtx.lineTo(-p.w * 0.3, p.w * 0.3);
+        cCtx.lineTo(-p.w, 0); cCtx.lineTo(-p.w * 0.3, -p.w * 0.3);
+        cCtx.closePath(); cCtx.fill();
+      } else {
+        cCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      }
+      cCtx.restore();
+    });
+    requestAnimationFrame(drawConfetti);
+  }
+  drawConfetti();
+
+  function takePhoto() {
+    flashOverlay.style.opacity = '0.85';
+    setTimeout(() => { flashOverlay.style.opacity = '0'; }, 80);
+
+    recordCheerVote(activeMode);
+
+    const cfg = FILTER_MODES[activeMode];
+    const scale = Math.min(window.devicePixelRatio || 2, 2.5);
+    const fw = appWrapper.clientWidth * scale;
+    const fh = appWrapper.clientHeight * scale;
+    exportCanvas.width = fw; exportCanvas.height = fh;
+    const ctx = exportCanvas.getContext('2d');
+
+    if (video.videoWidth > 0) {
+      const vRatio = video.videoWidth / video.videoHeight, fRatio = fw / fh;
+      let sx, sy, sw, sh;
+      if (vRatio > fRatio) { sh = video.videoHeight; sw = sh * fRatio; sx = (video.videoWidth - sw) / 2; sy = 0; }
+      else { sw = video.videoWidth; sh = sw / fRatio; sx = 0; sy = (video.videoHeight - sh) / 2; }
+      ctx.save();
+      if (currentFacingMode === 'user') { ctx.translate(fw, 0); ctx.scale(-1, 1); }
+      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, fw, fh);
+      ctx.restore();
+    }
+
+    const washGrad = ctx.createRadialGradient(fw/2, fh*0.45, fw*0.25, fw/2, fh*0.45, fh*0.65);
+    washGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    washGrad.addColorStop(1, activeMode === 'nycu' ? 'rgba(37, 99, 235, 0.35)' : 'rgba(126, 34, 206, 0.35)');
+    ctx.fillStyle = washGrad; ctx.fillRect(0, 0, fw, fh);
+
+    const wRect = appWrapper.getBoundingClientRect(), oRect = mascotCanvas.getBoundingClientRect();
+    ctx.drawImage(mascotCanvas, (oRect.left - wRect.left) * scale, (oRect.top - wRect.top) * scale, oRect.width * scale, oRect.height * scale);
+
+    ctx.drawImage(confettiCanvas, 0, 0, fw, fh);
+
+    const bannerH = 136 * scale;
+    const bannerGrad = ctx.createLinearGradient(0, 0, 0, bannerH);
+    if (activeMode === 'nthu') {
+      bannerGrad.addColorStop(0, 'rgba(67, 16, 114, 0.96)'); bannerGrad.addColorStop(0.78, 'rgba(126, 34, 206, 0.78)'); bannerGrad.addColorStop(1, 'rgba(126, 34, 206, 0)');
+    } else if (activeMode === 'nycu') {
+      bannerGrad.addColorStop(0, 'rgba(23, 37, 84, 0.96)'); bannerGrad.addColorStop(0.78, 'rgba(37, 99, 235, 0.78)'); bannerGrad.addColorStop(1, 'rgba(37, 99, 235, 0)');
+    } else {
+      bannerGrad.addColorStop(0, 'rgba(67, 16, 114, 0.96)'); bannerGrad.addColorStop(0.78, 'rgba(29, 78, 216, 0.74)'); bannerGrad.addColorStop(1, 'rgba(29, 78, 216, 0)');
+    }
+    ctx.fillStyle = bannerGrad; ctx.fillRect(0, 0, fw, bannerH);
+
+    ['#c084fc', '#60a5fa', '#fde047', '#c084fc'].forEach((col, idx) => {
+      const fx = (14 + idx * 20) * scale, fy = 10 * scale;
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + 16 * scale, fy); ctx.lineTo(fx + 8 * scale, fy + 14 * scale); ctx.closePath();
+      ctx.fillStyle = col; ctx.fill();
+    });
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `900 ${25 * scale}px -apple-system, "Noto Sans TC", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(cfg.title, fw / 2, 28 * scale);
+
+    ctx.font = `800 ${11 * scale}px -apple-system, sans-serif`;
+    ctx.fillStyle = '#f3e8ff';
+    ctx.fillText(cfg.subtitle, fw / 2, 50 * scale);
+
+    const cardW = Math.min(fw * 0.86, 360 * scale);
+    const cardH = 44 * scale;
+    const cx = (fw - cardW) / 2;
+    const cy = 66 * scale;
+    ctx.fillStyle = 'rgba(10, 10, 18, 0.78)';
+    ctx.beginPath();
+    ctx.roundRect(cx, cy, cardW, cardH, 16 * scale);
+    ctx.fill();
+
+    const avR = 16 * scale;
+    const leftAvX = cx + 22 * scale;
+    const rightAvX = cx + cardW - 22 * scale;
+    const avY = cy + cardH / 2;
+
+    try {
+      ctx.save(); ctx.beginPath(); ctx.arc(leftAvX, avY, avR, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(avatarNthu, leftAvX - avR, avY - avR, avR * 2, avR * 2); ctx.restore();
+      ctx.strokeStyle = '#d8b4fe'; ctx.lineWidth = 2 * scale; ctx.beginPath(); ctx.arc(leftAvX, avY, avR, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.save(); ctx.beginPath(); ctx.arc(rightAvX, avY, avR, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(avatarNycu, rightAvX - avR, avY - avR, avR * 2, avR * 2); ctx.restore();
+      ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 2 * scale; ctx.beginPath(); ctx.arc(rightAvX, avY, avR, 0, Math.PI * 2); ctx.stroke();
+    } catch (e) {}
+
+    const barX = cx + 44 * scale;
+    const barW = cardW - 88 * scale;
+    const barY = cy + 23 * scale;
+    const barH = 13 * scale;
+    const sum = raceScores.nthu + raceScores.nycu;
+    const nthuPct = sum === 0 ? 0.5 : Math.min(0.92, Math.max(0.08, raceScores.nthu / sum));
+    const nthuW = barW * nthuPct;
+
+    ctx.font = `900 ${10.5 * scale}px -apple-system, sans-serif`;
+    ctx.textAlign = 'left'; ctx.fillStyle = '#f3e8ff';
+    ctx.fillText(`清大 ${raceScores.nthu}`, barX, cy + 12 * scale);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#dbeafe';
+    ctx.fillText(`交大 ${raceScores.nycu}`, barX + barW, cy + 12 * scale);
+
+    ctx.fillStyle = '#2563eb'; ctx.fillRect(barX, barY, barW, barH);
+    ctx.fillStyle = '#9333ea'; ctx.fillRect(barX, barY, nthuW, barH);
+    ctx.fillStyle = '#fde047'; ctx.fillRect(barX + nthuW - 2 * scale, barY, 4 * scale, barH);
+
+    try {
+      const qrSize = 38 * scale, qx = fw - qrSize - 12 * scale, qy = 10 * scale;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(qx - 2 * scale, qy - 2 * scale, qrSize + 4 * scale, qrSize + 4 * scale);
+      ctx.drawImage(qrImg, qx, qy, qrSize, qrSize);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.font = `700 ${7.5 * scale}px sans-serif`;
+      ctx.fillText('Scan to play!', qx + qrSize / 2, qy + qrSize + 8 * scale);
+    } catch (e) {}
+
+    const frameGrad = ctx.createLinearGradient(0, 0, fw, fh);
+    if (activeMode === 'nthu') { frameGrad.addColorStop(0, '#581c87'); frameGrad.addColorStop(0.5, '#c084fc'); frameGrad.addColorStop(1, '#7e22ce'); }
+    else if (activeMode === 'nycu') { frameGrad.addColorStop(0, '#1e3a8a'); frameGrad.addColorStop(0.5, '#38bdf8'); frameGrad.addColorStop(1, '#2563eb'); }
+    else { frameGrad.addColorStop(0, '#9333ea'); frameGrad.addColorStop(1, '#3b82f6'); }
+    ctx.strokeStyle = frameGrad; ctx.lineWidth = 16 * scale; ctx.strokeRect(0, 0, fw, fh);
+
+    lastDataUrl = exportCanvas.toDataURL('image/png');
+    previewImg.src = lastDataUrl;
+    downloadLink.href = lastDataUrl;
+    previewModal.style.display = 'flex';
+
+    const thumb = document.getElementById('last-photo-thumb');
+    thumb.src = lastDataUrl; thumb.style.display = 'block';
+    document.getElementById('gallery-svg').style.display = 'none';
+  }
+
+  shutterBtn.addEventListener('click', takePhoto);
+  function openLastPhoto() { if (lastDataUrl) previewModal.style.display = 'flex'; }
+  function closePreview() { previewModal.style.display = 'none'; }
+
+  async function nativeShare() {
+    if (!lastDataUrl) return;
+    try {
+      const res = await fetch(lastDataUrl);
+      const blob = await res.blob();
+      const file = new File([blob], 'meichu-ar-selfie.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: '梅竹賽吉祥物 AR 合照',
+          text: '快來掃碼跟熊貓與狐狸一起為梅竹賽應援！ #梅竹賽 #清華大學 #陽明交通大學'
+        });
+      } else {
+        alert('請先點擊「下載照片」或長按圖片儲存後，再開啟 IG / FB 發佈！');
+      }
+    } catch (err) {}
+  }
+
+  setFilterMode('both');
+  requestAnimationFrame(renderMascotFrame);
+  startCamera();
+</script>
+</body>
+</html>
